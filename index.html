@@ -1,0 +1,537 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tulip Bouquet</title>
+
+<style>
+html,body{
+    margin:0;
+    height:100%;
+    overflow:hidden;
+    background:#070403;
+}
+
+body{
+    display:flex;
+    flex-direction:column;
+    background:radial-gradient(
+        ellipse 70% 55% at 50% 30%,
+        #3a2416,
+        #070403 75%
+    );
+}
+
+#view{
+    flex:1;
+    min-height:0;
+    touch-action:none;
+}
+</style>
+</head>
+
+<body>
+
+<div id="view"></div>
+
+<!-- Music -->
+<audio id="bgMusic" autoplay loop>
+    <source src="love.mp3" type="audio/mpeg">
+</audio>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<script id="main">
+
+// ===== Settings =====
+const PETAL_DARK = '#a3163f';
+const PETAL_MID = '#e2506f';
+const PETAL_EDGE = '#ffc4c9';
+
+const PAPER = '#a8814f';
+const RIBBON = '#c9606a';
+const DOT = 0.042;
+
+const R = Math.random;
+const TAU = Math.PI * 2;
+
+const C = h => new THREE.Color(h);
+const V = (x,y,z) => new THREE.Vector3(x,y,z);
+
+const pos = [], col = [], start = [], delay = [], fall = [];
+
+// ===== Particles =====
+function add(p,c,d,falling=0){
+
+    const shade = 0.82 + R()*0.32;
+
+    pos.push(p.x,p.y,p.z);
+
+    col.push(
+        c.r*shade,
+        c.g*shade,
+        c.b*shade
+    );
+
+    const a = R()*TAU;
+    const r = 2 + R()*3;
+
+    start.push(
+        Math.cos(a)*r,
+        -3-R()*3,
+        Math.sin(a)*r
+    );
+
+    delay.push(d+R()*0.8);
+    fall.push(falling);
+}
+
+// ===== Tulips =====
+function tulip(c,lean){
+
+    const turn = R()*TAU;
+    const h = 0.7+R()*0.12;
+
+    for(let k=0;k<6;k++){
+
+        const outer = k%2;
+        const base = turn+k*TAU/6;
+
+        for(let i=0;i<=26;i++){
+            for(let j=-9;j<=9;j++){
+
+                const s=i/26;
+                const u=j/9;
+
+                const width =
+                    0.72*Math.pow(
+                        Math.max(0,1-s**4),0.6
+                    );
+
+                const a=base+u*width;
+
+                const r=
+                    0.29*Math.pow(
+                        Math.sin(Math.PI*(0.08+0.7*s)),0.7
+                    )*
+                    (outer?1.07:0.93)*
+                    (1-0.08*u*u);
+
+                const p=V(
+                    Math.cos(a)*r,
+                    s*h*(1-0.12*u*u),
+                    Math.sin(a)*r
+                );
+
+                p.applyAxisAngle(V(0,0,1),-lean.x)
+                 .applyAxisAngle(V(1,0,0),lean.y)
+                 .add(c);
+
+                const color=C(PETAL_DARK).lerp(
+                    C(PETAL_MID),
+                    Math.min(1,s*1.6)
+                );
+
+                color.lerp(
+                    C(PETAL_EDGE),
+                    Math.max(0,Math.abs(u)-0.55)*1.6+
+                    Math.max(0,s-0.75)*1.5
+                );
+
+                color.multiplyScalar(
+                    0.8+0.25*Math.max(0,Math.sin(a+0.9))
+                );
+
+                add(p,color,1.6+s);
+            }
+        }
+    }
+}
+
+// ===== Lines =====
+function line(from,to,color,thick,d){
+
+    const n=Math.ceil(from.distanceTo(to)/0.025);
+
+    for(let i=0;i<=n;i++){
+        for(let k=0;k<5;k++){
+
+            const p=from.clone().lerp(to,i/n);
+
+            p.x+=Math.cos(k*TAU/5)*thick;
+            p.z+=Math.sin(k*TAU/5)*thick;
+
+            add(p,C(color),d+i/n*0.6);
+        }
+    }
+}
+
+// ===== Bouquet =====
+const TIE=V(0,-1.05,0);
+
+[
+    [1,0,1.35],
+    [6,0.62,1.05],
+    [10,1.12,0.7]
+].forEach(([n,rad,y])=>{
+
+    for(let i=0;i<n;i++){
+
+        const a=i*TAU/n+rad;
+
+        const c=V(
+            Math.cos(a)*rad,
+            y+R()*0.12,
+            Math.sin(a)*rad*0.7
+        );
+
+        tulip(c,{
+            x:c.x*0.28,
+            y:c.z*0.28
+        });
+
+        line(TIE,c,'#3f6b2a',0.022,0.8);
+    }
+});
+
+// ===== Leaves =====
+for(let k=0;k<16;k++){
+
+    const a=k*TAU/16;
+
+    const tip=V(
+        Math.cos(a)*1.4,
+        0.8+R()*0.8,
+        Math.sin(a)*0.9
+    );
+
+    for(let i=0;i<=45;i++){
+        for(let j=-4;j<=4;j++){
+
+            const s=i/45;
+            const p=TIE.clone().lerp(tip,s);
+
+            p.x+=-Math.sin(a)*j*0.035*Math.sin(Math.PI*s);
+            p.z+=Math.cos(a)*j*0.035*Math.sin(Math.PI*s);
+
+            add(
+                p,
+                C(j?'#4c7a32':'#8aab55'),
+                0.9+s
+            );
+        }
+    }
+}
+
+// ===== Wrapping Paper =====
+for(let i=0;i<=80;i++){
+    for(let j=0;j<260;j++){
+
+        const t=i/80;
+        const a=j/260*TAU;
+        const front=Math.sin(a);
+
+        const top=
+            0.15+0.45*(1-front)+0.55*Math.cos(a)**2;
+
+        const y=TIE.y+(top-TIE.y)*t;
+        const r=0.2+1.4*t;
+
+        const weave=
+            (Math.floor(i/2)+Math.floor(j/3))%2?1:0.72;
+
+        const color=C(PAPER).multiplyScalar(
+            weave*(0.6+0.4*Math.max(0,front))
+        );
+
+        if(i>77) color.set('#e0bd85');
+
+        add(
+            V(Math.cos(a)*r,y,Math.sin(a)*r*0.78),
+            color,
+            t*0.9
+        );
+    }
+}
+
+for(let i=0;i<=45;i++){
+    for(let j=0;j<100;j++){
+
+        const t=i/45;
+        const a=j/100*TAU;
+        const r=0.2+0.5*t**1.5;
+
+        const weave=
+            (Math.floor(i/2)+Math.floor(j/3))%2?0.9:0.6;
+
+        add(
+            V(
+                Math.cos(a)*r,
+                TIE.y-t*1.15,
+                Math.sin(a)*r*0.78
+            ),
+            C(PAPER).multiplyScalar(weave),
+            0
+        );
+    }
+}
+
+// ===== Ribbon =====
+for(let i=0;i<220;i++){
+    for(let j=-4;j<=4;j++){
+
+        const s=i/219;
+        const w=j*0.022;
+        const a=s*TAU;
+
+        for(const side of [-1,1]){
+
+            add(
+                V(
+                    side*0.62*Math.sin(a/2),
+                    TIE.y+0.22*Math.sin(a)+w,
+                    0.3+0.25*Math.sin(a/2)
+                ),
+                C(RIBBON),
+                2.6
+            );
+
+            add(
+                V(
+                    side*(0.05+0.5*s)+w,
+                    TIE.y-0.95*s,
+                    0.3+0.4*Math.sin(s*2.5)
+                ),
+                C(RIBBON).multiplyScalar(0.85),
+                2.8
+            );
+        }
+    }
+}
+
+// ===== Falling Petals =====
+for(let n=0;n<160;n++){
+
+    const c=V(
+        (R()-0.5)*6,
+        0,
+        (R()-0.5)*3
+    );
+
+    for(let i=0;i<3;i++){
+        for(let j=0;j<3;j++){
+
+            add(
+                c.clone().add(V(i*0.035,j*0.035,0)),
+                C(PETAL_MID).lerp(C(PETAL_EDGE),R()),
+                0,
+                n+1
+            );
+        }
+    }
+}
+
+// ===== Renderer =====
+const box=document.getElementById('view');
+
+const renderer=new THREE.WebGLRenderer({
+    antialias:true,
+    alpha:true
+});
+
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+box.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+
+const camera=new THREE.PerspectiveCamera(40,1,0.1,100);
+
+const geo=new THREE.BufferGeometry();
+
+const attr=(name,data,n)=>{
+    geo.setAttribute(
+        name,
+        new THREE.Float32BufferAttribute(data,n)
+    );
+};
+
+attr('position',pos,3);
+attr('aColor',col,3);
+attr('aStart',start,3);
+attr('aDelay',delay,1);
+attr('aFall',fall,1);
+
+// ===== Shader =====
+const mat=new THREE.ShaderMaterial({
+
+    uniforms:{
+        time:{value:0},
+        size:{value:1}
+    },
+
+    vertexShader:`
+
+        attribute vec3 aColor,aStart;
+        attribute float aDelay,aFall;
+
+        uniform float time,size;
+        varying vec3 vColor;
+
+        void main(){
+
+            vec3 p;
+
+            if(aFall>0.0){
+
+                p=position;
+
+                p.y+=3.0-mod(
+                    time*(0.25+fract(aFall*0.37)*0.4)
+                    +aFall*0.71,
+                    6.0
+                );
+
+                p.x+=sin(time+aFall)*0.25;
+
+            }else{
+
+                float k=clamp((time-aDelay)/1.8,0.0,1.0);
+
+                k=1.0-pow(1.0-k,3.0);
+
+                p=mix(aStart,position,k);
+            }
+
+            vec4 mv=modelViewMatrix*vec4(p,1.0);
+
+            gl_Position=projectionMatrix*mv;
+
+            gl_PointSize=size/-mv.z;
+
+            vColor=aColor*(1.0+0.7*pow(
+                max(0.0,sin(
+                    time*2.0+
+                    dot(position,vec3(31.0,17.0,23.0))
+                )),30.0
+            ));
+        }
+    `,
+
+    fragmentShader:`
+
+        varying vec3 vColor;
+
+        void main(){
+
+            vec2 q=gl_PointCoord-0.5;
+
+            float edge=max(abs(q.x),abs(q.y));
+
+            float light=1.0-(q.x+q.y)*0.45;
+
+            if(edge>0.38) light*=0.65;
+
+            gl_FragColor=vec4(vColor*light,1.0);
+        }
+    `
+});
+
+const points=new THREE.Points(geo,mat);
+
+points.frustumCulled=false;
+scene.add(points);
+
+// ===== Resize =====
+function resize(){
+
+    const w=box.clientWidth;
+    const h=box.clientHeight;
+
+    renderer.setSize(w,h);
+
+    camera.aspect=w/h;
+
+    camera.position.set(
+        0,
+        0.2,
+        Math.max(8.8,5.4/camera.aspect)
+    );
+
+    camera.updateProjectionMatrix();
+
+    mat.uniforms.size.value=
+        DOT*h*renderer.getPixelRatio()/
+        (2*Math.tan(20*Math.PI/180));
+}
+
+addEventListener('resize',resize);
+resize();
+
+// ===== Interaction =====
+let drag=null;
+let angle=0;
+let t0=performance.now();
+
+box.onpointerdown=e=>{
+    drag=e.clientX;
+};
+
+addEventListener('pointerup',()=>{
+    drag=null;
+});
+
+addEventListener('pointermove',e=>{
+
+    if(drag!==null){
+
+        angle+=(e.clientX-drag)*0.008;
+        drag=e.clientX;
+    }
+});
+
+box.ondblclick=()=>{
+    t0=performance.now();
+};
+
+// ===== Animation =====
+renderer.setAnimationLoop(now=>{
+
+    const t=Math.max(0,now-t0)/1000;
+
+    mat.uniforms.time.value=t;
+
+    points.rotation.y=
+        angle+Math.sin(t*0.5)*0.3;
+
+    renderer.render(scene,camera);
+});
+
+</script>
+
+<!-- ===== Background Music ===== -->
+<script>
+
+const music=document.getElementById('bgMusic');
+
+music.volume=0.5;
+
+music.play().catch(()=>{
+
+    const startMusic=()=>{
+
+        music.play().catch(()=>{});
+
+        document.removeEventListener('click',startMusic);
+        document.removeEventListener('touchstart',startMusic);
+    };
+
+    document.addEventListener('click',startMusic);
+    document.addEventListener('touchstart',startMusic);
+});
+
+</script>
+
+</body>
+</html>
